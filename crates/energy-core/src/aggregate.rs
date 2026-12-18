@@ -46,6 +46,13 @@ pub fn days_in_month(year: i32, month: u32) -> u32 {
     (next - first).num_days() as u32
 }
 
+/// Sort by timestamp and keep the last value for duplicate timestamps
+/// (same semantics as `INSERT OR REPLACE` in the database).
+pub fn dedupe(readings: &[Reading]) -> Vec<Reading> {
+    let map: BTreeMap<_, _> = readings.iter().map(|r| (r.ts, r.kwh)).collect();
+    map.into_iter().map(|(ts, kwh)| Reading { ts, kwh }).collect()
+}
+
 /// Sum readings per calendar month.
 ///
 /// * Months covered by < 95% of their hours at the start/end of the data are
@@ -57,7 +64,7 @@ pub fn monthly_totals(readings: &[Reading]) -> Result<Vec<MonthTotal>, Error> {
         return Err(Error::NoData);
     }
     let mut acc: BTreeMap<(i32, u32), (f64, u32)> = BTreeMap::new();
-    for r in readings {
+    for r in &dedupe(readings) {
         let e = acc.entry((r.ts.year(), r.ts.month())).or_insert((0.0, 0));
         e.0 += r.kwh;
         e.1 += 1;
@@ -108,7 +115,7 @@ pub fn seasonal_averages(monthly: &[MonthTotal]) -> Vec<(Season, f64)> {
 pub fn hourly_profile(readings: &[Reading]) -> [f64; 24] {
     let mut sum = [0.0; 24];
     let mut n = [0u32; 24];
-    for r in readings {
+    for r in &dedupe(readings) {
         let h = r.ts.hour() as usize;
         sum[h] += r.kwh;
         n[h] += 1;
@@ -123,7 +130,7 @@ pub fn hourly_profile(readings: &[Reading]) -> [f64; 24] {
 /// Daily totals; days with fewer than 24 readings are skipped.
 pub fn daily_totals(readings: &[Reading]) -> BTreeMap<NaiveDate, f64> {
     let mut acc: BTreeMap<NaiveDate, (f64, u32)> = BTreeMap::new();
-    for r in readings {
+    for r in &dedupe(readings) {
         let e = acc.entry(r.ts.date()).or_insert((0.0, 0));
         e.0 += r.kwh;
         e.1 += 1;
@@ -161,6 +168,36 @@ mod tests {
         let mut r = hours(2024, 1, 31 * 24, 1.0);
         r.extend(hours(2024, 3, 31 * 24, 1.0));
         assert_eq!(monthly_totals(&r), Err(Error::Gap { year: 2024, month: 2 }));
+    }
+
+    #[test]
+    fn duplicates_do_not_count_as_coverage() {
+        // Half of January written twice must not look like a full month.
+        let mut r = hours(2024, 1, 372, 1.0);
+        r.extend(hours(2024, 1, 372, 1.0));
+        r.extend(hours(2024, 2, 29 * 24, 1.0));
+        let m = monthly_totals(&r).unwrap();
+        assert_eq!(m.len(), 1);
+        assert_eq!((m[0].year, m[0].month), (2024, 2));
+    }
+
+    #[test]
+    fn daily_and_hourly_ignore_duplicates() {
+        let mut r = hours(2024, 1, 24, 1.0);
+        r.extend(hours(2024, 1, 24, 1.0)); // every hour of day 1 twice
+        let d = daily_totals(&r);
+        assert_eq!(d.len(), 1);
+        assert!((d.values().next().unwrap() - 24.0).abs() < 1e-9);
+        assert!(hourly_profile(&r).iter().all(|v| (v - 1.0).abs() < 1e-9));
+    }
+
+    #[test]
+    fn dedupe_keeps_last_and_sorts() {
+        let mut r = hours(2024, 1, 3, 1.0);
+        r.push(Reading { ts: r[1].ts, kwh: 9.0 });
+        let d = dedupe(&r);
+        assert_eq!(d.len(), 3);
+        assert_eq!(d[1].kwh, 9.0);
     }
 
     #[test]

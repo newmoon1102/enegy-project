@@ -13,6 +13,8 @@ cargo run -p energy-cli -- forecast --db energy.db --max-monthly-kwh 600 --yoy-p
 ```
 
 CSV format: header `timestamp,kwh`, rows like `2022-01-01 00:00:00,0.391` (start of hour, kWh).
+The header line is required. Duplicate timestamps: the last value wins (same as `import`).
+`gen-sample` accepts `--years` 1..=20 and `--start-year` 1900..=9000.
 Needs at least 24 complete months. Partial months at the start/end are dropped; a gap inside the data is an error.
 
 ## Layout
@@ -25,3 +27,10 @@ Needs at least 24 complete months. Partial months at the start/end are dropped; 
 - INFO: past days with unusual usage (robust z-score vs the same calendar month)
 
 The sample data has two injected spike days in the last year (2024-07-17, 2024-11-04).
+
+## Options
+`--max-monthly-kwh`, `--yoy-pct` and `--anomaly-z` must be positive, finite numbers (checked before any data is read).
+
+## Forecast accuracy
+Backtest on the sample data (train on the first 24 months, forecast the next 12): MAPE 2.45%,
+versus 4.61% for the "same month last year" baseline. A test in `crates/energy-cli/tests/cli.rs` guards this.

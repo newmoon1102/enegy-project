@@ -4,7 +4,7 @@ mod store;
 use std::io::IsTerminal;
 use std::path::PathBuf;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use energy_core::{
     aggregate::{daily_totals, hourly_profile, monthly_totals, seasonal_averages},
@@ -64,6 +64,7 @@ fn main() -> Result<()> {
     match Cli::parse().cmd {
         Cmd::GenSample { out, start_year, years, seed } => {
             anyhow::ensure!((1..=20).contains(&years), "--years must be 1..=20");
+            anyhow::ensure!((1900..=9000).contains(&start_year), "--start-year must be 1900..=9000");
             if let Some(dir) = out.parent().filter(|d| !d.as_os_str().is_empty()) {
                 std::fs::create_dir_all(dir)?;
             }
@@ -77,11 +78,15 @@ fn main() -> Result<()> {
             println!("imported {n} rows into {}", db.display());
         }
         Cmd::Forecast { db, csv, max_monthly_kwh, yoy_pct, anomaly_z } => {
+            let positive = |v: f64| v.is_finite() && v > 0.0;
+            anyhow::ensure!(max_monthly_kwh.is_none_or(positive), "--max-monthly-kwh must be a positive number");
+            anyhow::ensure!(positive(yoy_pct), "--yoy-pct must be a positive number");
+            anyhow::ensure!(positive(anomaly_z), "--anomaly-z must be a positive number");
+            let cfg = AlertConfig { max_monthly_kwh, yoy_pct, anomaly_z };
             let readings = match csv {
                 Some(p) => store::read_csv(&p)?,
                 None => store::load(&db)?,
             };
-            let cfg = AlertConfig { max_monthly_kwh, yoy_pct, anomaly_z };
             report(&readings, &cfg)?;
         }
     }
@@ -150,9 +155,6 @@ fn report(readings: &[Reading], cfg: &AlertConfig) -> Result<()> {
         } else {
             println!("  [{tag}] {}", a.message);
         }
-    }
-    if readings.is_empty() {
-        bail!("no readings");
     }
     Ok(())
 }

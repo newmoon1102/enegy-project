@@ -129,7 +129,7 @@ pub fn evaluate(
         }
     }
 
-    alerts.sort_by(|a, b| b.level.cmp(&a.level));
+    alerts.sort_by_key(|a| std::cmp::Reverse(a.level));
     alerts
 }
 

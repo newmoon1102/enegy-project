@@ -7,6 +7,11 @@ use rusqlite::{params, Connection};
 
 pub fn read_csv(path: &Path) -> Result<Vec<Reading>> {
     let mut rdr = csv::Reader::from_path(path).with_context(|| format!("opening {}", path.display()))?;
+    let header_ok = {
+        let h = rdr.headers()?;
+        h.len() == 2 && h[0].trim() == "timestamp" && h[1].trim() == "kwh"
+    };
+    anyhow::ensure!(header_ok, "{}: first line must be the header `timestamp,kwh`", path.display());
     let mut out = Vec::new();
     for (i, rec) in rdr.records().enumerate() {
         let rec = rec?;
@@ -21,7 +26,8 @@ pub fn read_csv(path: &Path) -> Result<Vec<Reading>> {
         anyhow::ensure!(kwh >= 0.0 && kwh.is_finite(), "line {line}: kwh must be a non-negative number");
         out.push(Reading { ts, kwh });
     }
-    Ok(out)
+    // Duplicate timestamps: last value wins, like the database upsert.
+    Ok(energy_core::aggregate::dedupe(&out))
 }
 
 fn open(db: &Path) -> Result<Connection> {

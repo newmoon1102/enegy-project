@@ -3,6 +3,7 @@
 
 pub mod aggregate;
 pub mod alert;
+pub mod backtest;
 pub mod error;
 pub mod forecast;
 pub mod model;

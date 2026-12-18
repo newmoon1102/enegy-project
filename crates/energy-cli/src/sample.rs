@@ -31,8 +31,9 @@ pub fn write_csv<W: Write>(out: W, start_year: i32, years: i32, seed: u64) -> Re
     let mut w = csv::Writer::from_writer(out);
     w.write_record(["timestamp", "kwh"])?;
     let mut rng = Rng(seed.max(1));
-    let start = NaiveDate::from_ymd_opt(start_year, 1, 1).unwrap();
-    let end = NaiveDate::from_ymd_opt(start_year + years, 1, 1).unwrap();
+    let year_ok = |y: i32| NaiveDate::from_ymd_opt(y, 1, 1).ok_or_else(|| anyhow::anyhow!("year {y} is out of range"));
+    let start = year_ok(start_year)?;
+    let end = year_ok(start_year.checked_add(years).ok_or_else(|| anyhow::anyhow!("--start-year too large"))?)?;
     let mut rows = 0;
     let mut day = start;
     while day < end {

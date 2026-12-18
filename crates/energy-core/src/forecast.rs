@@ -72,7 +72,7 @@ pub fn forecast(history: &[MonthTotal], horizon: usize) -> Result<Forecast, Erro
             for &gamma in &[0.1, 0.2, 0.3, 0.5] {
                 let p = Params { alpha, beta, gamma };
                 let sse = run(&y, p).sse;
-                if best.map_or(true, |(b, _)| sse < b) {
+                if best.is_none_or(|(b, _)| sse < b) {
                     best = Some((sse, p));
                 }
             }
