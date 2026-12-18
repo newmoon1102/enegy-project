@@ -2,16 +2,21 @@
 > Initialized by project-init — last scan: 2026-12-18 — 1 file
 
 ## 1. Overview
-- Purpose: unknown — the folder is a freshly created repository (single "Initial commit"). The name suggests an energy-related project (inferred — needs user confirmation).
-- Domain / technology: not yet determined (no code or config files).
-- Content language: English heading only.
+- Purpose (user-stated): manage annual electricity consumption from hourly CSV data; seasonal / time-of-day summaries; forecast next 12 months; terminal alerts.
+- Technology: Rust (Cargo workspace), chrono, csv, clap, rusqlite (SQLite), thiserror/anyhow. Forecast = additive Holt-Winters implemented in-house.
+- Content language: English (code, docs).
+- Build/test/run: `cargo build`, `cargo test`, `cargo run -p energy-cli -- <gen-sample|import|forecast>` (see README.md).
 
 ## 2. Folder map
 | Path | Contents | Role |
 |---|---|---|
-| `README.md` | one line: `# enegy-project` | reference |
+| `README.md` | usage, CSV format, alert rules | reference |
+| `Cargo.toml` | workspace manifest | source |
+| `crates/energy-core/` | aggregate, forecast, alert modules (pure logic, tests) | source |
+| `crates/energy-cli/` | `energy` binary: sample generator, SQLite store, report | source |
+| `data/sample_hourly.csv` | synthetic 3-year hourly data (generated, seed 42) | input (sample) |
 
-Stats: 1 file (.md).
+Stats: see `.harness/inventory.json` (rescan with "quét lại").
 
 ## 4. Working process (harness)
 Apply to every non-trivial request in this folder:
@@ -47,8 +52,8 @@ Apply to every non-trivial request in this folder:
 | "hôm qua làm gì" | Read the latest sessions/ |
 
 ## 8. Notes & items to confirm
-- (inferred — needs user confirmation) Project is about energy ("enegy" is possibly a typo of "energy").
-- Project goal, tech stack and expected deliverables are unknown.
+- Repo/name spelling "enegy" kept as given; user confirmed the topic is energy.
+- Real (non-sample) data source and format details are unknown; alert channel is terminal only for now.
 
 ## User notes
 <!-- Written by the user; project-init never overwrites this section -->
