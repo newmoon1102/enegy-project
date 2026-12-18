@@ -1,0 +1,16 @@
+[package]
+name = "energy-cli"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "energy"
+path = "src/main.rs"
+
+[dependencies]
+energy-core = { path = "../energy-core" }
+chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
+clap = { version = "4", features = ["derive"] }
+csv = "1"
+anyhow = "1"
+rusqlite = { version = "0.32", features = ["bundled"] }
